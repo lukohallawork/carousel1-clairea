@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book carousel</title>
+<style>
+  /* ---------- EASY SETTINGS: change colours and fonts here ---------- */
+  :root {
+    --bg: #f9f9f9;          /* page background */
+    --text: #363d46;        /* main text */
+    --muted: #727880;       /* blurb text */
+    --accent: #363d46;      /* button + dots */
+    --accent-text: #f9f9f9; /* text on the button */
+    --placeholder: #e7e9ee; /* shown if a cover image is missing */
+    --title-font: Arial, Helvetica, sans-serif;
+    --body-font: Arial, Helvetica, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  }
+  /* ------------------------------------------------------------------ */
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--body-font); }
+
+  .carousel { position: relative; height: 100%; min-height: 360px; display: flex; flex-direction: column; }
+  .viewport { flex: 1; overflow: hidden; position: relative; touch-action: pan-y; }
+  .track { display: flex; height: 100%; transition: transform .45s ease; }
+
+  .slide {
+    flex: 0 0 100%; height: 100%;
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: clamp(20px, 4vw, 56px); align-items: center;
+    padding: 24px clamp(48px, 7vw, 88px);
+  }
+  .cover { height: 100%; min-height: 0; display: flex; justify-content: center; align-items: center; }
+  .cover img {
+  display: block; max-width: 100%; max-height: 100%; width: auto; height: auto;
+  object-fit: contain; border-radius: 3px; box-shadow: 0 10px 28px rgba(0,0,0,.22);
+}
+  .cover .missing {
+    width: 70%; aspect-ratio: 2 / 3; background: var(--placeholder);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 16px; font-family: var(--title-font); color: var(--muted); border-radius: 3px;
+  }
+
+  .info { min-width: 0; max-height: 100%; overflow-y: auto; padding: 4px 4px 4px 0; }
+  .info h2 { font-family: var(--title-font); font-size: clamp(1.4rem, 3.2vw, 2.1rem); line-height: 1.2; margin: 0 0 14px; font-weight: 700; }
+  .info p { color: var(--muted); font-size: clamp(.95rem, 1.6vw, 1.05rem); line-height: 1.65; margin: 0 0 22px; max-width: 62ch; }
+  .btn {
+    display: inline-block; background: var(--accent); color: var(--accent-text);
+    text-decoration: none; font-weight: 600; padding: 12px 24px; border-radius: 4px;
+  }
+  .btn:hover { filter: brightness(1.15); }
+
+  .arrow {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15);
+    background: rgba(255,255,255,.92); color: var(--text); font-size: 22px; line-height: 1; cursor: pointer;
+  }
+  .arrow:hover { background: #fff; }
+  .prev { left: 8px; } .next { right: 8px; }
+
+  .dots { display: flex; justify-content: center; gap: 4px; padding: 6px 0 14px; }
+  .dot { width: 28px; height: 28px; border: 0; background: none; cursor: pointer; padding: 0; position: relative; }
+  .dot::after {
+    content: ""; position: absolute; inset: 9px; border-radius: 50%;
+    background: var(--accent); opacity: .25; transition: opacity .2s;
+  }
+  .dot[aria-current="true"]::after { opacity: 1; }
+
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* Narrow screens: cover on top, text underneath */
+  @media (max-width: 600px) {
+    .slide { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 14px; padding: 16px 52px; align-items: start; }
+    .cover { height: auto; }
+    .cover img { max-height: 190px; }
+    .cover .missing { width: 120px; }
+    .info { text-align: center; }
+    .info p { margin-left: auto; margin-right: auto; white-space: pre-line; }
+  }
+  @media (prefers-reduced-motion: reduce) { .track { transition: none; } }
+</style>
+</head>
+<body>
+
+<section class="carousel" aria-roledescription="carousel" aria-label="Books">
+  <button class="arrow prev" aria-label="Previous book">&#8249;</button>
+  <div class="viewport"><div class="track" id="track"></div></div>
+  <button class="arrow next" aria-label="Next book">&#8250;</button>
+  <div class="dots" id="dots"></div>
+</section>
+
+<script>
+/* ---------- temp ----------
+   cover : image file name (upload it next to this file) or a full web address
+   alt   : short description of the cover, for screen readers
+   title : book title
+   blurb : the description text
+   link  : storefront web address
+   button: ``
+-------------------------------------------- */
+const SLIDES = [
+  {
+    cover: "ThePerfectMother.jpg",
+    alt: "Cover of The Perfect Mother",
+    title: "The Perfect Mother",
+    blurb: "All I wanted was to help women become mothers. When I met Alice Monroe, we instantly connected. She was as passionate about motherhood as I was, and I couldn't wait to support her through this life-changing experience. But the day that should have been Alice’s happiest, turned into a nightmare. And after Alice’s dreams were shattered, she blamed me. Even though there was nothing I could have done, she wanted to ruin me. I lost my business, my reputation. My world fell apart. Then, I discovered I was pregnant. That’s why we moved hundreds of miles away to the remote Derry countryside. Now, with this beautiful baby, we can have a fresh start. But then Alice sends me a message. She knows where we are. And I realise, it doesn’t matter how far we’ve moved, I am not safe from her. My baby is not safe. She would have been the perfect mother. But if she can’t have her happy family, she's not going to let me have mine.",
+    link: "https://example.com/book-one",
+    button: "READ MORE"
+  },
+  {
+    cover: "TheAffair.jpg",
+    alt: "Cover of The Affair",
+    title: "The Affair",
+    blurb: "Sorcha thought her life was over when she discovered her husband’s affair. But somehow, she’s risen from the ashes of their divorce, and now she’s determined to give something back and help other women who need support. \nWomen like shy and isolated Tina, who has barely left her flat in the past year. \nLike Sorcha, Tina knows what it feels like to be betrayed by the man you love. \nBut when Sorcha invites Tina into her life, and her home, she opens the door to much more than just friendship – and for these two women, nothing will be the same again. \nBecause one of them is hiding a dark secret – a secret they’ll do absolutely anything to keep…",
+    link: "https://amzn.eu/d/0h4jUH2h",
+    button: "READ MORE"
+  },
+  {
+    cover: "PeopleDontJustDisappear.jpg",
+    alt: "Cover of People Don't Just Disappear",
+    title: "People Don't Just Disappear",
+    blurb: "When Bronagh opens her front door to find a child on her doorstep, crying for his mother, she follows him without question. Twenty-four hours later, Bronagh’s boyfriend Mal returns to their home in Derry to discover the house empty. Bronagh has vanished. At first, the police don’t take Mal seriously, but as the hours since Bronagh’s disappearance tick past, it becomes clear that this isn’t just a case of extreme ghosting. Something is wrong. Very wrong. Because people don’t just vanish, and Bronagh may be in more danger than Mal could ever imagine. Just where is Bronagh? And can they find her before it’s too late?",
+    link: "https://amzn.eu/d/0djVjq9o",
+    button: "READ MORE"
+  }
+];
+
+const AUTOPLAY_MS = 0;   // 0 = off. Try 6000 for a slide every 6 seconds.
+/* ---------- END OF EDITING ---------- */
+
+const track = document.getElementById("track");
+const dotsEl = document.getElementById("dots");
+let index = 0, timer = null;
+
+function el(tag, props, children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props || {});
+  (children || []).forEach(c => node.appendChild(c));
+  return node;
+}
+
+SLIDES.forEach((s, i) => {
+  const cover = el("div", { className: "cover" });
+  const img = el("img", { src: s.cover, alt: s.alt || "", loading: i === 0 ? "eager" : "lazy" });
+  img.addEventListener("error", () => {
+    cover.replaceChildren(el("div", { className: "missing", textContent: s.title }));
+  });
+  cover.appendChild(img);
+
+  const info = el("div", { className: "info" }, [
+    el("h2", { textContent: s.title }),
+    el("p", { textContent: s.blurb }),
+    el("a", { className: "btn", href: s.link, target: "_blank", rel: "noopener noreferrer", textContent: s.button || "Buy now" })
+  ]);
+
+  const slide = el("div", { className: "slide" }, [cover, info]);
+  slide.setAttribute("role", "group");
+  slide.setAttribute("aria-roledescription", "slide");
+  slide.setAttribute("aria-label", (i + 1) + " of " + SLIDES.length);
+  track.appendChild(slide);
+
+  const dot = el("button", { className: "dot" });
+  dot.setAttribute("aria-label", "Go to book " + (i + 1));
+  dot.addEventListener("click", () => { go(i); restart(); });
+  dotsEl.appendChild(dot);
+});
+
+function go(n) {
+  index = (n + SLIDES.length) % SLIDES.length;
+  track.style.transform = "translateX(" + (-100 * index) + "%)";
+  [...track.children].forEach((s, i) => {
+    s.toggleAttribute("inert", i !== index);
+    s.setAttribute("aria-hidden", i !== index);
+  });
+  [...dotsEl.children].forEach((d, i) => d.setAttribute("aria-current", i === index));
+}
+
+function restart() {
+  clearInterval(timer);
+  if (AUTOPLAY_MS > 0) timer = setInterval(() => go(index + 1), AUTOPLAY_MS);
+}
+
+document.querySelector(".prev").addEventListener("click", () => { go(index - 1); restart(); });
+document.querySelector(".next").addEventListener("click", () => { go(index + 1); restart(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") { go(index - 1); restart(); }
+  if (e.key === "ArrowRight") { go(index + 1); restart(); }
+});
+
+/* Swipe on touch screens */
+let startX = null;
+const viewport = document.querySelector(".viewport");
+viewport.addEventListener("touchstart", e => { startX = e.touches[0].clientX; }, { passive: true });
+viewport.addEventListener("touchend", e => {
+  if (startX === null) return;
+  const dx = e.changedTouches[0].clientX - startX;
+  if (Math.abs(dx) > 40) { go(index + (dx < 0 ? 1 : -1)); restart(); }
+  startX = null;
+});
+
+/* Pause autoplay while the pointer is over the carousel */
+viewport.addEventListener("mouseenter", () => clearInterval(timer));
+viewport.addEventListener("mouseleave", restart);
+
+go(0);
+restart();
+</script>
+</body>
+</html>
